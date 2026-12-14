@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'dzikr-play-project.zip'
+      - 'dzikr-github-actions-apk-signed.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -18,17 +18,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Extract Dzikr project
+      - name: Extract latest uploaded Dzikr project
         run: |
-          test -f dzikr-play-project.zip
-          unzip -q dzikr-play-project.zip
+          test -f dzikr-github-actions-apk-signed.zip
+          mkdir -p dzikr-play
+          unzip -q dzikr-github-actions-apk-signed.zip -d dzikr-play
           test -f dzikr-play/package.json
           test -f dzikr-play/www/index.html
+          test -f dzikr-play/capacitor.config.json
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -36,44 +38,25 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install Capacitor and plugins
+      - name: Install dependencies
         working-directory: dzikr-play
-        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app @capacitor/haptics cordova-plugin-purchase
+        run: npm install --no-audit --no-fund
 
-      - name: Create Android project
+      - name: Create and sync Android project
         working-directory: dzikr-play
-        run: npx cap add android
-
-      - name: Apply Android configuration
-        working-directory: dzikr-play
-        run: node android-config/patch-android.js
-
-      - name: Sync web app to Android
-        working-directory: dzikr-play
-        run: npx cap sync android
-
-      - name: Resolve duplicate Kotlin standard library classes
-        working-directory: dzikr-play/android
         run: |
-          cat >> app/build.gradle <<'GRADLE'
+          npx cap add android
+          npx cap sync android
 
-          // Kotlin 1.8+ already contains the JDK 7/8 extensions.
-          // Exclude legacy split artifacts pulled by older Cordova dependencies.
-          configurations.configureEach {
-              exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
-              exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
-          }
-          GRADLE
-
-      - name: Build debug APK
+      - name: Build Android APK
         working-directory: dzikr-play/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK artifact
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: dzikr-debug-apk
+          name: dzikr-apk
           path: dzikr-play/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
