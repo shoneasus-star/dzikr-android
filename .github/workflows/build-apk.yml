@@ -26,8 +26,9 @@ jobs:
           unzip -q dzikr-github-actions-apk-signed.zip -d unpacked
           PROJECT_DIR=""
           while IFS= read -r candidate; do
-            if [ -f "$candidate/www/index.html" ]; then
-              PROJECT_DIR="$(dirname "$candidate")"
+            candidate_dir="$(dirname "$candidate")"
+            if [ -f "$candidate_dir/www/index.html" ]; then
+              PROJECT_DIR="$candidate_dir"
               break
             fi
           done < <(find unpacked -type f -name package.json -not -path '*/node_modules/*')
