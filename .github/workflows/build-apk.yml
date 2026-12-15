@@ -1,0 +1,59 @@
+name: Build Dzikr APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dzikr-apk-build-ready.zip'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: ''
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract Dzikr project
+        run: |
+          test -f dzikr-apk-build-ready.zip
+          unzip -q dzikr-apk-build-ready.zip -d extracted
+          test -f extracted/dzikr/package.json
+          test -f extracted/dzikr/www/index.html
+          cd extracted/dzikr
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: extracted/dzikr/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dzikr-APK
+          path: extracted/dzikr/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
